@@ -60,14 +60,14 @@ java -cp /tmp/pg Snapshot          # 输出 docs/01-login.png ... docs/06-game-3
 | 操作 | 效果 |
 | --- | --- |
 | `←` `↑` `→` `↓` | 把空位朝这个方向挪一格（等价于把那个方块推进空位），越界不生效 |
-| 鼠标点空格相邻的方块 | 同上，移动被点的那个方块 |
+| 鼠标点方块 | 点**同一行或同一列**的任意一格，整排朝空位方向推过去（每推一格都算一步，可逐格撤销） |
 | 按住 `A` | 叠加显示完整原图，松开恢复 |
 | `Ctrl+Z` / 状态栏「撤销」 | 撤销一步，步数同步 −1（最多回退 50 步） |
 | `R` / 状态栏「重开」 | 同一难度重新洗牌，步数与计时清零 |
 | `1` `2` `3` | 切到 3×3 / 4×4 / 5×5 |
 | 菜单「功能 → 重新游戏 / 重新登录 / 关闭游戏」 | 重开一局 / 回登录窗口 / `System.exit(0)` |
 | 菜单「关于我们 → 公众号」 | 模态 `JDialog` 显示 `img/wy.png`，标题 `about my girl` |
-| `W` | **一键通关**（调试后门，代码里带 `// TODO: 发布前删除调试后门`；不结算纪录） |
+| `W` | 调试后门「一键通关」，**默认关闭**；需 `-Dpuzzlegame.debug=true` 启动才生效 |
 
 ## 玩法与计分
 
@@ -342,18 +342,20 @@ Records / 计时 ─┘                                                         
 4. **用户名重复校验失效**：`RegisterJFrame.java:86` 调用 `containsname(username.getName())`。`JTextField.getName()` 取的是**组件名**（没 `setName` 过就是 `null`），不是输入的内容，应该用 `getText()`。结果 `containsname(null)` 恒为 `false`，同名用户可以无限注册。**（已修复）** 改为 `containsname(username.getText().trim())`，同名时弹「用户名已存在」。
 5. **`img/CS (0).png` 不存在**：`data` 的取值范围是 `0..15`，旧 `initImage()` 统一拼 `"CS (" + num + ".png"`，但 `img/` 里只有 `CS (1)` ~ `CS (16)`。值为 `0`（空位）的那一格会得到一个 `null` 图标的 `JLabel`——界面上表现为「空格子」，恰好符合预期，但这是**靠副作用实现的**。**（已修复，采用显式跳过）** 现在 `BoardRenderer` 遇到 `num == 0` 直接画「凹槽」（暖色深棕渐变 + 上左内阴影），既不依赖 `CS (0).png`，也不会出现一块死黑；`img/` 没有为此新增文件。
 6. **洗牌不保证有解**：旧 `initData()` 只是随机交换 16 次（还不是标准的 Fisher–Yates，分布有偏），**没有检查逆序数的奇偶性**。4×4 只有一半局面可还原，所以约 50% 概率一开局就是死局。**（已修复并扩展）** 现在由 `Board.shuffle()` + `Solvability` 负责，且**三档难度判据各自适配**（奇数宽度看逆序数奇偶，偶数宽度看 `逆序数 + 空位自底向上行号`）。判据用 `tools/SolvabilityTest` 验证：3×3 全排列 362880 个、2×4 全排列 40320 个、5×5 随机游走 2000 个样本，**0 不一致**。
-7. **`W` 键是后门**：直接 `data = win` 一键通关。**（保留未改）** 逻辑保留，只在分支上加了 `// TODO: 发布前删除调试后门` 注释；现在按 `W` 会进入胜利画面但不结算纪录（不会污染最佳成绩）。
-8. **`.idea/` 和 `puzzlegame.iml` 已入库**：`.gitignore` 里没有 `.idea/` 和 `*.iml`，所以 `.idea/workspace.xml` 也被提交了。这类文件每次开 IDEA 都会变，会让 diff 一直变脏。（未修复）
-9. **`userinfo.txt` 明文存密码**（已处理）：格式是 `username=<用户名>&password=<明文密码>`，没有任何加密。仓库里原先存的几条记录和开发者本人的真实密码习惯高度相似，已完成两件事：① 记录已全部替换为占位数据；② 运行时数据库改为 `data/userinfo.txt` 并被 `.gitignore` 忽略。**（部分修复）** 明文存储这件事本身没变，仓库里的 `src/com/wjh/ui/userinfo.txt` 只剩占位账号、且只作为首次建库的迁移源。
+7. **`W` 键是后门**：直接 `data = win` 一键通关，而且胜利之后还能再按一次。**（已修复）** 逻辑保留，但改成只有带 `-Dpuzzlegame.debug=true` 启动才生效，默认按 `W` 无反应；胜利后的按键白名单里也去掉了 `W`。
+8. **`.idea/` 和 `puzzlegame.iml` 已入库**：`.gitignore` 里没有 `.idea/` 和 `*.iml`，所以 `.idea/workspace.xml` 也被提交了。这类文件每次开 IDEA 都会变，会让 diff 一直变脏。**（已修复）** 4 个 `.idea/*.xml` 已 `git rm --cached` 移出版本库（本地文件保留，不影响打开工程），`.gitignore` 补上 `.idea/` 与 `*.iml`。
+9. **`userinfo.txt` 明文存密码**（已处理）：格式是 `username=<用户名>&password=<明文密码>`，没有任何加密。仓库里原先存的几条记录和开发者本人的真实密码习惯高度相似，已完成三件事：① 记录已全部替换为占位数据；② 运行时数据库改为 `data/userinfo.txt` 并被 `.gitignore` 忽略；③ 遗留的 `src/com/wjh/ui/userinfo.txt` 已移出版本库并加进 `.gitignore`。**（部分修复）** 明文存储这件事本身没变 —— 要真加密得改存储格式并迁移旧数据，超出本次范围。
 10. **没有构建脚本**：不是 Maven / Gradle 工程，`lib/` 里的 jar 只能靠 IDEA 的 `.iml` 挂载，命令行必须手写 `-cp "lib/*"`。**（部分缓解）** 仍然没有构建脚本，但代码已不依赖任何第三方 jar，`javac -encoding UTF-8 -d /tmp/pg $(find src tools -name '*.java')` 即可全量编译（0 错误 0 警告）。
 11. **`commons-io-2.15.0.jar` 未被使用**：`src` 里没有 `org.apache.commons` 的引用，白白多占 500 KB。**（范围扩大）** 现在 `hutool-all-5.8.23.jar` 也没人用了，两个 jar 都可以删。
 12. **重绘效率低**：每次按键都 `removeAll()` 再新建 16 个 `JLabel` + 16 次 `new ImageIcon(...)`（每次都从磁盘读 PNG），移动手感会有可感知的延迟。**（已修复）** 界面改成「一个 `GamePanel` 自绘」：不再有 `JLabel` 重建，碎片缩放结果按「编号 + 尺寸」缓存，重绘只走一遍 `Graphics2D`；16 张切片 / 原图 / 胜利图仍在构造时预加载。
 13. **只能 4×4**：`int[4][4] data`、`win` 常量、`105` 单格尺寸、`x != 3` 之类的边界全是写死的 4。**（已修复）** 新增 `Difficulty`（3/4/5）与 `Board`（盘面尺寸参数化），边界判断统一走 `canMove()`；4×4 用 16 张切片，3×3 / 5×5 用 `all.png` `getSubimage` 现切，单格尺寸 = `560 / 难度`。
 14. **没有计时**：只有步数，没有时间维度，破纪录也无从谈起。**（已修复）** 第一次移动开始计时（`MM:SS`），胜利停表；`Records` 按难度分别保存最少步数与最快用时到 `~/.puzzle-game/records.properties`，胜利卡片会写「新纪录」。
-15. **只能键盘操作**：除了菜单，游戏区只能用方向键；想「点一下」某个方块没有任何反应。**（已修复）** 鼠标点空格相邻的方块即可移动它（`BoardRenderer.cellAt` 做坐标命中），状态栏的「撤销 / 重开」也是可点按钮。
+15. **只能键盘操作**：除了菜单，游戏区只能用方向键；想「点一下」某个方块没有任何反应。**（已修复）** 鼠标点空格相邻的方块即可移动它（`BoardRenderer.cellAt` 做坐标命中），状态栏的「撤销 / 重开」也是可点按钮。**（后续增强）** 现在点同一行/列的**任意一格**都能把整排推过去，不再受「必须相邻」限制 —— 5×5 尤其明显，原来滑一整行要连点 4 次。
 16. **状态栏信息散落**：旧版只有一个 `JLabel("步数:" + step)` 挂在 `(50,30)`，别的一概没有。**（已修复）** 底部统一一条卡片：步数 / 用时 / 难度 / 最佳纪录 / 撤销 / 重开 / 换图提示。
 17. **`test/` 目录是练习残留**：`Test1` + `MyActionLinstener` 是一个独立的事件监听 demo，和游戏无关，可以移到 `examples/` 或删除。另外类名拼写是 `MyActionLinstener`（少一个 `i`，应为 `Listener`）。（未修复）
 18. **`App` 里 `new GameJFrame()` 被注释**：想直接调试游戏（跳过登录）时得手动改代码。（未修复，但现在可以 `new GameJFrame(Difficulty.HARD)` 直接指定难度调试）
+19. **注册页密码明文显示**：`RegisterJFrame` 的两个密码框用的是 `JTextField`，输入的密码直接显示在屏幕上。**（已修复）** 换成 `JPasswordField`，读取改用 `getPassword()`。
+20. **按住 `A` 时每帧重读 `all.png`**：`drawOriginalOverlay` 每次绘制都 `Assets.read("all.png")`，即每帧一次磁盘 IO + PNG 解码。**（已修复）** 与 `winImage` 一样做帧内缓存，失败也只尝试一次，不再每帧刷错误日志。
 19. **窗体关闭行为不一致**：`LoginJFrame` / `RegisterJFrame` 用 `EXIT_ON_CLOSE`（常量 `3`），旧 `GameJFrame` 用的是数字 `3`。**（部分修复）** `GameJFrame` 改成 `JFrame.EXIT_ON_CLOSE` 常量，魔法数字没了；另外两个窗口本来就用常量，一致了。
 
 ## 修复记录
@@ -368,7 +370,7 @@ Records / 计时 ─┘                                                         
 | `src/com/wjh/ui/RegisterJFrame.java` | 空值校验把 `password` 判了两次，确认密码留空也能过 | 第三个条件改为 `repassword.getText().isEmpty()` |
 | `src/com/wjh/ui/RegisterJFrame.java` | 两次密码比较的是「重置」按钮的文本 | 改为 `password.getText().equals(repassword.getText())` |
 | `.gitignore` | 运行时数据未忽略 | 新增 `data/` |
-| `src/com/wjh/ui/GameJFrame.java` | `W` 键一键通关后门 | **保留未删**，只加 `// TODO: 发布前删除调试后门` 注释；现在不结算纪录 |
+| `src/com/wjh/ui/GameJFrame.java` | `W` 键一键通关后门，且胜利后还能再按 | 改为仅 `-Dpuzzlegame.debug=true` 启动时生效；胜利后的白名单去掉 `W` |
 | `src/com/wjh/ui/{Difficulty,Board,Solvability}.java`（新增） | 只能 4×4：盘面、`win` 布局、单格 105、边界 `x != 3` 全是写死的 4 | `Difficulty` 三档（3/4/5）+ `Board` 参数化盘面与撤销栈 + `Solvability` 按宽度奇偶分支出判据；`GameJFrame` 只剩输入与生命周期 |
 | `src/com/wjh/ui/{BoardView,BoardRenderer,GamePanel,Tiles,Assets,Fonts,UiText}.java`（新增） | 每帧 `removeAll()` 重建 16 个 `JLabel`，状态栏只有一行「步数」 | 四层拆分：`Board`（模型）→ `BoardView`（一帧状态）→ `BoardRenderer`（纯 `Graphics2D`）→ `GamePanel`（唯一组件）。木质边框、卡片、叠加层全部自绘；碎片按「编号 + 尺寸」缓存 |
 | `src/com/wjh/ui/Records.java`（新增） | 没有计时、没有纪录 | `java.util.Properties` 存 `~/.puzzle-game/records.properties`，按难度分别记最少步数 / 最快用时，胜利时比对并提示「新纪录」 |

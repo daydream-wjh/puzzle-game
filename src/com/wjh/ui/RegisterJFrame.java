@@ -10,8 +10,8 @@ import java.util.Objects;
 public class RegisterJFrame extends JFrame implements MouseListener {
     ArrayList<User> allusers;
     JTextField username = new JTextField();
-    JTextField password = new JTextField();
-    JTextField repassword = new JTextField();
+    JPasswordField password = new JPasswordField();
+    JPasswordField repassword = new JPasswordField();
     JButton submit = new JButton("提交");
     JButton reset = new JButton("重置");
 
@@ -80,7 +80,7 @@ public class RegisterJFrame extends JFrame implements MouseListener {
             if (!checkInput()) {
                 return;
             }
-            User user = new User(username.getText().trim(), password.getText());
+            User user = new User(username.getText().trim(), new String(password.getPassword()));
             allusers.add(user);
             if (!saveUsers()) {
                 allusers.remove(user);
@@ -101,8 +101,8 @@ public class RegisterJFrame extends JFrame implements MouseListener {
     /** 三项校验：空值（含确认密码）、两次密码一致、用户名查重。 */
     private boolean checkInput() {
         String name = username.getText().trim();
-        String psd = password.getText();
-        String repsd = repassword.getText();
+        String psd = new String(password.getPassword());
+        String repsd = new String(repassword.getPassword());
         if (name.isEmpty() || psd.isEmpty() || repsd.isEmpty()) {
             showJDalog("用户名或密码不能为空");
             return false;

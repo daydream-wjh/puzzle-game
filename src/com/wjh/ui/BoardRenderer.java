@@ -54,6 +54,10 @@ public final class BoardRenderer {
 
     /** 帧内缓存的窗口装饰图。 */
     private static Image winImage;
+    /** 帧内缓存的原图（按住 A 时每帧都要画，不能每次都读盘）。 */
+    private static Image originalImage;
+    /** 原图是否已尝试读取过（读失败也只试一次，避免每帧刷错误日志）。 */
+    private static boolean originalLoaded;
 
     private BoardRenderer() {
     }
@@ -266,7 +270,11 @@ public final class BoardRenderer {
     // ------------------------------------------------------------------ 叠加层
 
     private static void drawOriginalOverlay(Graphics2D g, BoardView view) {
-        Image all = Assets.read("all.png");
+        if (!originalLoaded) {
+            originalImage = Assets.read("all.png");
+            originalLoaded = true;
+        }
+        Image all = originalImage;
         if (all == null) {
             return;
         }

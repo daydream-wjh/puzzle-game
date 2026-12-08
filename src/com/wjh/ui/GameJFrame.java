@@ -29,13 +29,19 @@ import java.util.Random;
  *     <li>{@code R} 或状态栏「重开」：同一难度重新洗牌；</li>
  *     <li>{@code 1 / 2 / 3}：切 3×3 / 4×4 / 5×5；</li>
  *     <li>按住 {@code A}：叠加原图，松开恢复；</li>
- *     <li>{@code W}：一键通关（调试用后门）。</li>
+ *     <li>{@code W}：一键通关（调试后门，仅 {@code -Dpuzzlegame.debug=true} 启动时生效）。</li>
  * </ul>
  */
 public class GameJFrame extends JFrame implements KeyListener, ActionListener {
 
     /** 计时器刷新间隔（毫秒）。 */
     private static final int TICK_MS = 200;
+
+    /**
+     * 调试后门是否开启：只有带 {@code -Dpuzzlegame.debug=true} 启动才生效。
+     * 默认关闭，公开仓库里不该留一个谁都能按的一键通关键。
+     */
+    private static final boolean DEBUG = Boolean.getBoolean("puzzlegame.debug");
 
     private final Random random = new Random();
     private final BoardView view = new BoardView();
@@ -303,7 +309,7 @@ public class GameJFrame extends JFrame implements KeyListener, ActionListener {
             undo();
             return;
         }
-        if (view.won && code != KeyEvent.VK_W && code != KeyEvent.VK_R
+        if (view.won && code != KeyEvent.VK_R
                 && code != KeyEvent.VK_1 && code != KeyEvent.VK_2 && code != KeyEvent.VK_3) {
             return;
         }
@@ -327,15 +333,16 @@ public class GameJFrame extends JFrame implements KeyListener, ActionListener {
                 switchDifficulty(Difficulty.HARD);
                 break;
             case KeyEvent.VK_W:
-                // TODO: 发布前删除调试后门
-                debugSolve();
+                if (DEBUG) {
+                    debugSolve();
+                }
                 break;
             default:
                 break;
         }
     }
 
-    /** 调试后门：直接把盘面摆成胜利状态，不结算纪录。 */
+    /** 调试后门：直接把盘面摆成胜利状态，不结算纪录。仅 {@code -Dpuzzlegame.debug=true} 时可调用。 */
     private void debugSolve() {
         long used = elapsed();
         board.setData(Board.solvedLayout(difficulty.getSize()));
@@ -347,7 +354,7 @@ public class GameJFrame extends JFrame implements KeyListener, ActionListener {
         refresh();
     }
 
-    /** 鼠标：点状态栏按钮，或点空格旁边的方块。 */
+    /** 鼠标：点状态栏按钮，或点方块（同一行/列的任意一格都能把整排推过去）。 */
     private void handleClick(int x, int y) {
         if (BoardRenderer.undoButton().contains(x, y)) {
             undo();
@@ -371,20 +378,31 @@ public class GameJFrame extends JFrame implements KeyListener, ActionListener {
         if (row == blankRow && col == blankCol) {
             return;
         }
-        // 点到的方块和空位相邻 → 把空位朝它的方向挪一格。
-        int direction;
-        if (row == blankRow && col == blankCol - 1) {
-            direction = Board.LEFT;
-        } else if (row == blankRow && col == blankCol + 1) {
-            direction = Board.RIGHT;
-        } else if (col == blankCol && row == blankRow - 1) {
-            direction = Board.UP;
-        } else if (col == blankCol && row == blankRow + 1) {
-            direction = Board.DOWN;
-        } else {
+        // 不和空位同行也不同列 → 推不动。
+        if (row != blankRow && col != blankCol) {
             return;
         }
-        tryMove(direction);
+        // 空位朝被点的那一格的方向一格一格挪，直到挪到那一格。
+        // 途经的每一步都算真实移动：步数照加、撤销栈照压、途中拼好照常判胜。
+        int direction;
+        int distance;
+        if (row == blankRow) {
+            direction = col < blankCol ? Board.LEFT : Board.RIGHT;
+            distance = Math.abs(col - blankCol);
+        } else {
+            direction = row < blankRow ? Board.UP : Board.DOWN;
+            distance = Math.abs(row - blankRow);
+        }
+        for (int i = 0; i < distance; i++) {
+            if (!tryMove(direction)) {
+                // 走不动了就停（理论上不会发生，方向已由空位坐标算出）。
+                break;
+            }
+            if (view.won) {
+                // 途中已经拼好，别再继续推。
+                break;
+            }
+        }
     }
 
     // ------------------------------------------------------------------ 菜单

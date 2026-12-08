@@ -29,3 +29,10 @@ bin/
 .DS_Store
 ### 运行期数据（UserStore 生成的用户表）###
 data/
+
+### IntelliJ IDEA 本地状态 ###
+.idea/
+*.iml
+
+### 遗留的明文账号表（运行时读 data/userinfo.txt）###
+src/com/wjh/ui/userinfo.txt
