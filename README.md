@@ -1,5 +1,7 @@
 # puzzle-game
 
+[![访客统计](https://visitor-badge.laobi.icu/badge?page_id=daydream-wjh.puzzle-game&left_text=Visitors&logo=github)](#访客统计)
+
 > Java Swing 拼图小游戏：3×3 / 4×4 / 5×5 三档滑块拼图，带注册登录、验证码、计时、最佳纪录、撤销和查看原图
 
 ## 界面预览
@@ -379,3 +381,14 @@ Records / 计时 ─┘                                                         
 | `src/com/wjh/ui/Solvability.java`（新增）+ `tools/SolvabilityTest.java` | 旧的 `isSolvable` 只适用于偶数列，3×3 会判错 | 奇数宽度看逆序数奇偶、偶数宽度看 `逆序数 + 空位自底向上行号`；3×3 全排列 362880、2×4 全排列 40320、5×5 抽样 2000，0 不一致 |
 | `src/com/wjh/ui/{LoginPanel,LoginJFrame}.java` | 登录页 488×430 纯表单，逻辑和窗口糊在一起，没法离屏截图 | 登录页拆成 `LoginPanel`（自绘背景卡片 + 原有校验规则），`LoginJFrame` 只做套壳与跳转；`UserStore` 接口未动 |
 | `tools/Snapshot.java`（新增） | README 没有真实界面图 | 复用 `GamePanel` 离屏渲染 6 张 PNG（2 倍超采样），截图与真实窗口同源 |
+
+## 访客统计
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/visitor-stats/visitor-trend-dark.svg">
+  <img alt="访客趋势折线图：GitHub 官方流量统计的每日页面浏览量与独立访客数" src="docs/assets/visitor-stats/visitor-trend-light.svg" width="860">
+</picture>
+
+折线图数据来自 GitHub 官方 Traffic API：蓝线是每日页面浏览量（PV），橙线是每日独立访客数（UV，按日去重）。GitHub 只保留最近 14 天明细，[GitHub Actions 工作流](.github/workflows/visitor-stats.yml)每天把最新数据合并进[仓库内历史记录](docs/assets/visitor-stats/history.json)，再绘制成最近 30 天的趋势图（不足 30 天时展示已有全部天数）。
+
+顶部访客徽章由第三方按图片加载次数计数，与这里的 GitHub 官方流量口径不同，两者数值会有差异；徽章与图表都只与仓库页面有关。
